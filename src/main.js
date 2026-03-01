@@ -38,6 +38,7 @@ const offCtx = offscreen.getContext('2d');
 const imageData = offCtx.createImageData(160, 144);
 
 const statusEl = document.getElementById('status');
+const ledDot = document.getElementById('led-dot');
 
 // ─── Audio toggle ───────────────────────────────────────────────
 const audioBtn = document.getElementById('audio-btn');
@@ -49,10 +50,10 @@ if (audioBtn) {
       apu.init();
       apu.resume();
       audioEnabled = true;
-      audioBtn.textContent = 'Sound: ON';
+      audioBtn.textContent = 'SONIDO: ON';
     } else {
       audioEnabled = false;
-      audioBtn.textContent = 'Sound: OFF';
+      audioBtn.textContent = 'SONIDO: OFF';
     }
   });
 }
@@ -79,7 +80,8 @@ function loadROMBuffer(buffer, fileName, fileSize) {
   paused = false;
   frameCount = 0;
   updatePauseUI();
-  statusEl.textContent = `ROM loaded: ${fileName} (${(fileSize / 1024).toFixed(1)} KB)`;
+  if (ledDot) ledDot.classList.add('on');
+  statusEl.textContent = `ROM: ${fileName} (${(fileSize / 1024).toFixed(1)} KB)`;
   console.log(`ROM loaded: ${fileName}`);
 
   // Cancel any existing loop and start fresh
@@ -154,7 +156,7 @@ function togglePause() {
 }
 
 function updatePauseUI() {
-  if (pauseBtn) pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+  if (pauseBtn) pauseBtn.textContent = paused ? 'REANUDAR' : 'PAUSA';
   if (pauseOverlay) pauseOverlay.classList.toggle('visible', paused);
 }
 
