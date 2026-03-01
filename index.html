@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Game Boy Emulator (DMG-01)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #2d2d2d;
+      color: #e0e0e0;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px 8px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    h1 {
+      margin-bottom: 12px;
+      font-size: 1.4rem;
+    }
+
+    .screen-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    #screen {
+      border: 4px solid #8bac0f;
+      image-rendering: pixelated;
+      background: #9bbc0f;
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Drag & drop overlay */
+    .drop-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(139, 172, 15, 0.85);
+      color: #2d2d2d;
+      font-size: 1.4rem;
+      font-weight: bold;
+      align-items: center;
+      justify-content: center;
+      border: 4px dashed #2d2d2d;
+      pointer-events: none;
+    }
+
+    .screen-wrap.dragover .drop-overlay { display: flex; }
+
+    /* Pause overlay */
+    .pause-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      font-size: 2rem;
+      font-weight: bold;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .pause-overlay.visible { display: flex; }
+
+    /* Speed indicator */
+    .speed-badge {
+      display: none;
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(139, 172, 15, 0.9);
+      color: #2d2d2d;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      pointer-events: none;
+    }
+
+    .speed-badge.visible { display: block; }
+
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .file-btn, .palette-select {
+      padding: 8px 14px;
+      background: #8bac0f;
+      color: #2d2d2d;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 4px;
+      border: none;
+      font-family: monospace;
+      font-size: 0.85rem;
+    }
+
+    label.file-btn { display: inline-block; }
+    .file-btn:hover, .palette-select:hover { background: #a0c020; }
+    .palette-select { appearance: none; padding-right: 24px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%232d2d2d'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+
+    #rom-input { display: none; }
+
+    #status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #aaa;
+    }
+
+    .keybinds {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: #777;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .keybinds kbd {
+      background: #444;
+      color: #ddd;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid #555;
+    }
+
+    /* ─── Touch gamepad ─────────────────────────────── */
+
+    .gamepad {
+      display: none;
+      width: 100%;
+      max-width: 480px;
+      margin-top: 16px;
+      padding: 8px 0;
+    }
+
+    .gamepad-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 8px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: 52px 52px 52px;
+      grid-template-rows: 52px 52px 52px;
+      gap: 2px;
+    }
+
+    .dpad-btn {
+      width: 52px;
+      height: 52px;
+      background: #555;
+      border: 2px solid #666;
+      border-radius: 6px;
+      color: #ddd;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed { background: #8bac0f; color: #2d2d2d; }
+    .dpad-center { background: transparent; border: none; }
+
+    .action-btns {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .action-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: #555;
+      border: 2px solid #666;
+      color: #ddd;
+      font-size: 1rem;
+      font-weight: bold;
+      font-family: monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .action-btn:active, .action-btn.pressed { background: #8bac0f; color: #2d2d2d; }
+    .action-btn.btn-b { margin-top: 28px; }
+
+    .meta-btns {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 8px;
+    }
+
+    .meta-btn {
+      padding: 8px 20px;
+      background: #444;
+      border: 2px solid #555;
+      border-radius: 12px;
+      color: #aaa;
+      font-family: monospace;
+      font-size: 0.75rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      touch-action: none;
+    }
+
+    .meta-btn:active, .meta-btn.pressed { background: #8bac0f; color: #2d2d2d; }
+
+    @media (pointer: coarse) {
+      .gamepad { display: block; }
+      .keybinds { display: none; }
+      #screen { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Game Boy DMG-01</h1>
+
+  <div class="screen-wrap" id="screen-wrap">
+    <canvas id="screen" width="480" height="432"></canvas>
+    <div class="drop-overlay" id="drop-overlay">Drop ROM here</div>
+    <div class="pause-overlay" id="pause-overlay">PAUSED</div>
+    <div class="speed-badge" id="speed-badge">x4</div>
+  </div>
+
+  <div class="controls">
+    <label class="file-btn" for="rom-input">Load ROM</label>
+    <input type="file" id="rom-input" accept=".gb,.gbc,.bin,.rom">
+    <button id="audio-btn" class="file-btn">Sound: OFF</button>
+    <button id="pause-btn" class="file-btn">Pause</button>
+    <button id="ff-btn" class="file-btn">x4</button>
+    <button id="fullscreen-btn" class="file-btn">Fullscreen</button>
+    <select id="palette-select" class="palette-select">
+      <option value="dmg">DMG Green</option>
+      <option value="grayscale">Grayscale</option>
+      <option value="pocket">GB Pocket</option>
+      <option value="autumn">Autumn</option>
+      <option value="ocean">Ocean</option>
+      <option value="cherry">Cherry</option>
+    </select>
+  </div>
+
+  <p id="status">No ROM loaded &mdash; drag &amp; drop a ROM or click Load ROM</p>
+
+  <div class="keybinds">
+    <kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd> D-Pad
+    &nbsp;&middot;&nbsp;
+    <kbd>Z</kbd> A
+    &nbsp;&middot;&nbsp;
+    <kbd>X</kbd> B
+    &nbsp;&middot;&nbsp;
+    <kbd>Enter</kbd> Start
+    &nbsp;&middot;&nbsp;
+    <kbd>Shift</kbd> Select
+    <br>
+    <kbd>Space</kbd> Pause
+    &nbsp;&middot;&nbsp;
+    <kbd>Tab</kbd> Fast Forward
+    &nbsp;&middot;&nbsp;
+    <kbd>F5</kbd> Save
+    &nbsp;&middot;&nbsp;
+    <kbd>F8</kbd> Load
+  </div>
+
+  <!-- Touch gamepad -->
+  <div class="gamepad" id="gamepad">
+    <div class="gamepad-row">
+      <div class="dpad">
+        <div class="dpad-center"></div>
+        <div class="dpad-btn" data-btn="up">&uarr;</div>
+        <div class="dpad-center"></div>
+        <div class="dpad-btn" data-btn="left">&larr;</div>
+        <div class="dpad-center"></div>
+        <div class="dpad-btn" data-btn="right">&rarr;</div>
+        <div class="dpad-center"></div>
+        <div class="dpad-btn" data-btn="down">&darr;</div>
+        <div class="dpad-center"></div>
+      </div>
+      <div class="action-btns">
+        <div class="action-btn btn-b" data-btn="b">B</div>
+        <div class="action-btn btn-a" data-btn="a">A</div>
+      </div>
+    </div>
+    <div class="meta-btns">
+      <div class="meta-btn" data-btn="select">Select</div>
+      <div class="meta-btn" data-btn="start">Start</div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
